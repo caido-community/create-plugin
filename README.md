@@ -14,12 +14,15 @@
 
 # 🏗️ Create Plugin
 
-Initializer for Caido plugins.
+Initializer for Caido plugin packages and workflow script projects.
 
-## 🏎️ Creating a new plugin
+## 🏎️ Getting started
 
 ```bash
 pnpm create @caido-community/plugin
 ```
 
-... then follow the prompts!
+... then follow the prompts to scaffold either:
+
+- a **plugin package** (with or without a Vue frontend), or
+- a **workflow script** project (passive, active, or convert)

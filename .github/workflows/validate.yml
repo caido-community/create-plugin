@@ -19,6 +19,7 @@ jobs:
         template:
           - frontend-vue
           - no-frontend
+          - workflow-script
 
     steps:
       - name: Checkout project

@@ -3,7 +3,12 @@ import path from "path";
 import os from "os";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
-import { toPluginId, updateTemplateValues } from "./scaffold";
+import {
+  toPluginId,
+  updatePluginPackageTemplate,
+  updateWorkflowScriptTemplate,
+  finalizeWorkflowScriptTemplate,
+} from "./scaffold";
 
 describe("toPluginId", () => {
   it("converts a simple name to lowercase", () => {
@@ -39,7 +44,7 @@ describe("toPluginId", () => {
   });
 });
 
-describe("updateTemplateValues", () => {
+describe("updatePluginPackageTemplate", () => {
   let tmpDir: string;
 
   beforeEach(async () => {
@@ -65,7 +70,8 @@ export default defineConfig({
         "\n",
     );
 
-    await updateTemplateValues(tmpDir, {
+    await updatePluginPackageTemplate(tmpDir, {
+      projectKind: "plugin-package",
       packageName: "My Cool Scanner",
       frontend: { framework: "vue" },
     });
@@ -99,7 +105,8 @@ export default defineConfig({
         "\n",
     );
 
-    await updateTemplateValues(tmpDir, {
+    await updatePluginPackageTemplate(tmpDir, {
+      projectKind: "plugin-package",
       packageName: "background-worker",
     });
 
@@ -133,7 +140,8 @@ export default defineConfig({
       JSON.stringify(original, null, 2) + "\n",
     );
 
-    await updateTemplateValues(tmpDir, {
+    await updatePluginPackageTemplate(tmpDir, {
+      projectKind: "plugin-package",
       packageName: "test-plugin",
       frontend: { framework: "vue" },
     });
@@ -145,5 +153,123 @@ export default defineConfig({
     expect(packageJson.version).toBe("0.0.0");
     expect(packageJson.private).toBe(true);
     expect(packageJson.scripts.build).toBe("caido-dev build");
+  });
+});
+
+describe("updateWorkflowScriptTemplate", () => {
+  let tmpDir: string;
+
+  beforeEach(async () => {
+    tmpDir = await fsPromises.mkdtemp(
+      path.join(os.tmpdir(), "workflow-scaffold-test-"),
+    );
+    await fsPromises.mkdir(path.join(tmpDir, "src"), { recursive: true });
+    await fsPromises.writeFile(
+      path.join(tmpDir, "package.json"),
+      JSON.stringify({ name: "workflow-script", version: "0.0.0" }, null, 2) +
+        "\n",
+    );
+    await fsPromises.writeFile(
+      path.join(tmpDir, "workflow.template.passive.json"),
+      JSON.stringify(
+        {
+          description: "Workflow script project template for Caido",
+          id: "__WORKFLOW_ID__",
+          kind: "passive",
+          name: "Workflow Script",
+          graph: {
+            nodes: [
+              {
+                alias: "workflow_script",
+                name: "Workflow Script",
+              },
+            ],
+          },
+        },
+        null,
+        2,
+      ) + "\n",
+    );
+  });
+
+  afterEach(async () => {
+    await fsPromises.rm(tmpDir, { recursive: true });
+  });
+
+  it("updates package.json and workflow.template.json for passive workflows", async () => {
+    await updateWorkflowScriptTemplate(tmpDir, {
+      projectKind: "workflow-script",
+      packageName: "My Workflow",
+      workflowKind: "passive",
+    });
+
+    const packageJson = JSON.parse(
+      await fsPromises.readFile(path.join(tmpDir, "package.json"), "utf-8"),
+    );
+    expect(packageJson.name).toBe("my-workflow");
+
+    const workflowTemplate = JSON.parse(
+      await fsPromises.readFile(
+        path.join(tmpDir, "workflow.template.json"),
+        "utf-8",
+      ),
+    );
+    expect(workflowTemplate.name).toBe("My Workflow");
+    expect(workflowTemplate.description).toBe("Workflow script: My Workflow");
+    expect(workflowTemplate.graph.nodes[0].name).toBe("My Workflow");
+    expect(workflowTemplate.id).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+    );
+    expect(workflowTemplate.id).not.toBe("__WORKFLOW_ID__");
+  });
+});
+
+describe("finalizeWorkflowScriptTemplate", () => {
+  let tmpDir: string;
+
+  beforeEach(async () => {
+    tmpDir = await fsPromises.mkdtemp(
+      path.join(os.tmpdir(), "workflow-finalize-test-"),
+    );
+    await fsPromises.mkdir(path.join(tmpDir, "src"), { recursive: true });
+
+    for (const kind of ["passive", "active", "convert"] as const) {
+      await fsPromises.writeFile(
+        path.join(tmpDir, `workflow.template.${kind}.json`),
+        `{ "kind": "${kind}" }\n`,
+      );
+      await fsPromises.writeFile(
+        path.join(tmpDir, `src/index.${kind}.ts`),
+        `export const kind = "${kind}";\n`,
+      );
+    }
+  });
+
+  afterEach(async () => {
+    await fsPromises.rm(tmpDir, { recursive: true });
+  });
+
+  it("keeps only the selected workflow kind files", async () => {
+    await finalizeWorkflowScriptTemplate(tmpDir, "active");
+
+    await expect(
+      fsPromises.access(path.join(tmpDir, "workflow.template.passive.json")),
+    ).rejects.toThrow();
+    await expect(
+      fsPromises.access(path.join(tmpDir, "workflow.template.active.json")),
+    ).rejects.toThrow();
+    await expect(
+      fsPromises.access(path.join(tmpDir, "workflow.template.convert.json")),
+    ).rejects.toThrow();
+
+    const indexContent = await fsPromises.readFile(
+      path.join(tmpDir, "src/index.ts"),
+      "utf-8",
+    );
+    expect(indexContent).toBe('export const kind = "active";\n');
+
+    await expect(
+      fsPromises.access(path.join(tmpDir, "src/index.passive.ts")),
+    ).rejects.toThrow();
   });
 });
