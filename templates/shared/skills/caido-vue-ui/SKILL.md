@@ -56,6 +56,7 @@ ComponentName/
   - Fills for dots and chips: `bg-fill-success/warn/danger/neutral`.
   - Type: `text-caption`, `text-body`, `text-heading`, `text-title`, with `font-medium` or `font-bold`.
 - In CSS or CodeMirror themes, use the variables directly, e.g. `var(--color-fg-muted)` or `var(--color-syntax-string)`.
+- Plugin CSS is not prefixed automatically, so it applies to all of Caido. Prefix every custom class and `@keyframes` name with the plugin name (e.g. `.my-plugin-shimmer`), never style bare elements (`button {}`) or Caido and PrimeVue classes, and don't use `!important` in custom CSS.
 - Follow minimalistic color palette. AVOID using too much colors where possible.
 
 ### Layout & Components
