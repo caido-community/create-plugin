@@ -27,7 +27,7 @@ export const init = (sdk: FrontendSDK) => {
     width: "100%",
   });
 
-  // Must match the prefixwrap ID in caido.config.ts to prevent styling conflicts between plugins
+  // Give the root element a unique ID for this plugin
   root.id = `plugin--frontend-vue`;
 
   // Mount the app to the root element
